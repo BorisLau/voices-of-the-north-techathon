@@ -50,6 +50,7 @@ from storage import (
     Connection,
     DATABASE_REQUIRED,
     backend_name,
+    bootstrap_problem,
     check_postgres_schema,
     connect as db_connect,
     is_postgres,
@@ -354,6 +355,9 @@ def _lock_record(conn, record_id: str) -> None:
 
 
 def _init_storage():
+    problem = bootstrap_problem()
+    if problem:
+        raise RuntimeError(problem)
     RECORDS_DIR.mkdir(parents=True, exist_ok=True)
     conn = _connect()
     try:
