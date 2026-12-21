@@ -21,6 +21,7 @@ GRANT UPDATE ON
     public.metadata_reviews, public.questions
 TO vtn_runtime;
 GRANT DELETE ON public.records, public.auth_codes, public.questions TO vtn_runtime;
+GRANT USAGE ON SEQUENCE public.story_versions_row_id_seq TO vtn_runtime;
 
 -- The server authorizes individual requests. Only its database login has these policies.
 DO $$

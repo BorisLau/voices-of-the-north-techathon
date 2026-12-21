@@ -1776,10 +1776,18 @@ async def review_correction(correction_id: str, request: Request):
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (row[0], new_version, row[3], row[2], row[4], who["email"], now),
                 )
-                conn.execute(
-                    "UPDATE records SET data_json=json_set(data_json, '$.formalText', ?), updated_at=? WHERE id=?",
-                    (row[3], int(time.time() * 1000), row[0]),
-                )
+                if is_postgres():
+                    record_update = (
+                        "UPDATE records SET data_json=CAST(jsonb_set(CAST(data_json AS jsonb), "
+                        "'{formalText}', COALESCE(to_jsonb(CAST(? AS text)), 'null'::jsonb)) AS text), "
+                        "updated_at=? WHERE id=?"
+                    )
+                else:
+                    record_update = (
+                        "UPDATE records SET data_json=json_set(data_json, '$.formalText', ?), "
+                        "updated_at=? WHERE id=?"
+                    )
+                conn.execute(record_update, (row[3], int(time.time() * 1000), row[0]))
                 conn.execute(
                     "UPDATE corrections SET status='approved', reviewed_by=?, reviewed_at=?, new_version=? WHERE id=?",
                     (who["email"], now, new_version, correction_id),

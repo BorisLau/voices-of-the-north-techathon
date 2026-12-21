@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 
 from storage import (
+    bootstrap_problem,
     check_postgres_schema,
     connect as db_connect,
     is_postgres,
@@ -117,6 +118,9 @@ def _connect():
 
 
 def _init():
+    problem = bootstrap_problem()
+    if problem:
+        raise RuntimeError(problem)
     conn = _connect()
     try:
         tables = ("card_selections", "metadata_reviews", "questions")
