@@ -47,6 +47,9 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from lab_api import router as lab_router
 from map_api import router as map_router
 from storage import (
+    bootstrap_problem,
+    check_postgres_schema,
+    postgres_schema_is_managed,
     Connection,
     backend_name,
     connect as db_connect,
@@ -313,9 +316,15 @@ def _lock_record(conn, record_id: str) -> None:
 
 
 def _init_storage():
+    problem = bootstrap_problem()
+    if problem:
+        raise RuntimeError(problem)
     RECORDS_DIR.mkdir(parents=True, exist_ok=True)
     conn = _connect()
     try:
+        if postgres_schema_is_managed():
+            check_postgres_schema(conn, RLS_TABLES)
+            return
         conn.executescript(schema_for(SCHEMA))
         if is_postgres():
             conn.execute("ALTER TABLE records ADD COLUMN IF NOT EXISTS owner TEXT DEFAULT ''")

@@ -33,7 +33,14 @@ DATABASE_URL = (
     or os.environ.get("DATABASE_URL")
     or ""
 ).strip()
+ENV_NAME = os.environ.get("VTN_ENV", "local").strip().lower()
+STAGING = ENV_NAME in {"staging", "production", "prod"}
 DATABASE_REQUIRED = os.environ.get("VTN_DATABASE_REQUIRED", "0") == "1"
+# Staging databases are migrated by their owner. A restricted runtime must never
+# attempt CREATE/ALTER statements, so staging defaults to the managed-schema path.
+POSTGRES_BOOTSTRAP = os.environ.get(
+    "VTN_POSTGRES_BOOTSTRAP", "0" if STAGING else "1"
+) == "1"
 SQLITE_PATH = Path(os.environ.get("VTN_DB_PATH", "records.db"))
 _HAS_SUPABASE_URL = "supabase.co" in DATABASE_URL.lower() or "supabase.com" in DATABASE_URL.lower()
 if DATABASE_URL:
@@ -80,6 +87,23 @@ def schema_for(sqlite_schema: str) -> str:
 
 def is_postgres() -> bool:
     return bool(DATABASE_URL)
+
+
+def postgres_schema_is_managed() -> bool:
+    return is_postgres() and not POSTGRES_BOOTSTRAP
+
+
+def bootstrap_problem() -> str | None:
+    """Return why runtime schema bootstrap is unsafe, or None when allowed."""
+    if is_postgres() and STAGING and POSTGRES_BOOTSTRAP:
+        return "VTN_POSTGRES_BOOTSTRAP must be 0 in staging; apply migrations as the owner"
+    return None
+
+
+def check_postgres_schema(conn: Connection, tables: tuple[str, ...]) -> None:
+    """Verify query access to the tables that must already be migrated."""
+    for table in tables:
+        conn.execute(f"SELECT 1 FROM {table} LIMIT 0")
 
 
 def backend_name() -> str:

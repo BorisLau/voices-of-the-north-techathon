@@ -29,7 +29,14 @@ import uuid
 from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 
-from storage import connect as db_connect, is_postgres, safe_error
+from storage import (
+    bootstrap_problem,
+    check_postgres_schema,
+    connect as db_connect,
+    is_postgres,
+    postgres_schema_is_managed,
+    safe_error,
+)
 
 router = APIRouter(prefix="/api/lab", tags=["lab-test-line"])
 
@@ -111,8 +118,15 @@ def _connect():
 
 
 def _init():
+    problem = bootstrap_problem()
+    if problem:
+        raise RuntimeError(problem)
     conn = _connect()
     try:
+        tables = ("card_selections", "metadata_reviews", "questions")
+        if postgres_schema_is_managed():
+            check_postgres_schema(conn, tables)
+            return
         conn.execute("""CREATE TABLE IF NOT EXISTS card_selections (
             id TEXT PRIMARY KEY, card_id TEXT NOT NULL, village TEXT,
             created_at TEXT NOT NULL)""")
@@ -126,7 +140,7 @@ def _init():
             answer_record_id TEXT, answer_timestamp REAL, answer_citation TEXT,
             answered_at TEXT)""")
         if is_postgres():
-            for table in ("card_selections", "metadata_reviews", "questions"):
+            for table in tables:
                 conn.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
         conn.commit()
     finally:
